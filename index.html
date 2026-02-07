@@ -1,0 +1,134 @@
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let score = 0;
+let sucking = false;
+let started = false;
+let bossActive = false;
+
+const player = { x: canvas.width/2, y: canvas.height/2, r: 22, speed: 4 };
+let balloons = [];
+
+let boss = {
+    x: canvas.width/2,
+    y: 120,
+    r: 80,
+    life: 100,
+    dir: 1
+};
+
+document.body.addEventListener("pointerdown", () => {
+    if (!started) started = true;
+});
+
+setInterval(() => {
+    if (!bossActive) {
+        balloons.push({
+            x: Math.random() * canvas.width,
+            y: canvas.height + 40,
+            r: 16,
+            speed: 2,
+            color: `hsl(${Math.random()*360},80%,60%)`
+        });
+    }
+}, 700);
+
+// Botón chupar
+suckBtn.addEventListener("pointerdown", () => sucking = true);
+suckBtn.addEventListener("pointerup", () => sucking = false);
+
+// Joystick
+let joy = {x:0, y:0};
+joystick.addEventListener("pointermove", e => {
+    const r = joystick.getBoundingClientRect();
+    joy.x = Math.max(-40, Math.min(40, e.clientX - r.left - 60));
+    joy.y = Math.max(-40, Math.min(40, e.clientY - r.top - 60));
+    stick.style.transform = `translate(${joy.x}px,${joy.y}px)`;
+});
+joystick.addEventListener("pointerup", () => {
+    joy.x = joy.y = 0;
+    stick.style.transform = "translate(0,0)";
+});
+
+function update() {
+    player.x += joy.x * 0.1;
+    player.y += joy.y * 0.1;
+
+    player.x = Math.max(player.r, Math.min(canvas.width-player.r, player.x));
+    player.y = Math.max(player.r, Math.min(canvas.height-player.r, player.y));
+
+    // Globos normales
+    balloons = balloons.filter(b => {
+        b.y -= b.speed;
+        if (sucking && Math.hypot(b.x-player.x, b.y-player.y) < 60) {
+            score++;
+            scoreDiv.innerText = `🎈 ${score}`;
+            if (score === 20) bossActive = true;
+            return false;
+        }
+        return b.y > -50;
+    });
+
+    // JEFE FINAL
+    if (bossActive && boss.life > 0) {
+        boss.x += boss.dir * 2;
+        if (boss.x > canvas.width - boss.r || boss.x < boss.r) boss.dir *= -1;
+
+        if (sucking && Math.hypot(boss.x-player.x, boss.y-player.y) < 120) {
+            boss.life -= 1;
+        }
+    }
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Jugador
+    ctx.fillStyle = "#ffd7a8";
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.r, 0, Math.PI*2);
+    ctx.fill();
+
+    // Aspiradora
+    ctx.fillStyle = "#888";
+    ctx.fillRect(player.x+20, player.y+5, 28, 6);
+
+    // Globos
+    balloons.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+        ctx.fill();
+    });
+
+    // JEFE FINAL
+    if (bossActive && boss.life > 0) {
+        ctx.fillStyle = "#ff0055";
+        ctx.beginPath();
+        ctx.arc(boss.x, boss.y, boss.r, 0, Math.PI*2);
+        ctx.fill();
+
+        // Barra de vida
+        ctx.fillStyle = "#000";
+        ctx.fillRect(boss.x-60, boss.y-boss.r-20, 120, 10);
+        ctx.fillStyle = "#0f0";
+        ctx.fillRect(boss.x-60, boss.y-boss.r-20, boss.life, 10);
+    }
+
+    if (boss.life <= 0) {
+        ctx.fillStyle = "#0f0";
+        ctx.font = "24px 'Press Start 2P'";
+        ctx.fillText("¡VICTORIA!", canvas.width/2 - 120, canvas.height/2);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+loop();
+</script>
